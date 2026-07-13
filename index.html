@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>For You</title>
+
+<!-- Bootstrap 5 -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+
+<!-- Fonts: an elegant italic serif for the voice of the letter, a quiet sans for everything functional -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,500;1,600&family=Work+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  /* ===================== EDIT ME =====================
+     Change these once and the whole page follows.
+  ====================================================== */
+  :root{
+    --her-name: "Bubu Rani ❤️";           /* used in JS greeting fallback text below too */
+    --ink:      #1f2b26;   /* deep forest ink, background */
+    --ink-2:    #263631;   /* slightly lighter panel */
+    --paper:    #f6f1e4;   /* warm paper for the letter card */
+    --gold:     #c9a24b;   /* antique gold accent */
+    --rose:     #b5566a;   /* dusty rose accent, used sparingly */
+    --sage:     #93a893;   /* soft sage for supporting text on dark */
+    --line:     rgba(246,241,228,0.14);
+  }
+
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Work Sans', sans-serif;
+    font-weight:300;
+    overflow-x:hidden;
+  }
+  .serif{ font-family:'Cormorant Garamond', serif; }
+
+  /* subtle grain / vignette so the flat ink green doesn't feel flat */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(201,162,75,0.10), transparent 55%),
+      radial-gradient(ellipse at 100% 110%, rgba(181,86,106,0.08), transparent 55%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  section{ position:relative; z-index:1; }
+
+  /* ---------------- HERO / ENVELOPE ---------------- */
+  .hero{
+    min-height:100svh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding: 2rem 1.25rem;
+  }
+  .eyebrow{
+    letter-spacing:.28em;
+    text-transform:uppercase;
+    font-size:.7rem;
+    color:var(--gold);
+    margin-bottom:1.75rem;
+  }
+
+  .envelope-wrap{
+    width:min(320px, 78vw);
+    aspect-ratio: 3 / 2;
+    cursor:pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .envelope-wrap svg{ width:100%; height:100%; overflow:visible; }
+
+  .flap{
+    transform-origin: 150px 10px;
+    transition: transform 1.1s cubic-bezier(.6,.05,.2,1);
+  }
+  .envelope-wrap.open .flap{
+    transform: rotateX(180deg);
+  }
+  .letter-peek{
+    transform: translateY(0px);
+    transition: transform 1.1s cubic-bezier(.2,.8,.2,1) .25s;
+  }
+  .envelope-wrap.open .letter-peek{
+    transform: translateY(-64px);
+  }
+  .seal{
+    transition: opacity .4s ease, transform .4s ease;
+    transform-origin: 150px 76px;
+  }
+  .envelope-wrap.open .seal{ opacity:0; transform: scale(.6); }
+
+  .hero-hint{
+    margin-top:1.5rem;
+    font-size:.8rem;
+    color:var(--sage);
+    letter-spacing:.03em;
+  }
+  .hero-hint .tap-word{ color:var(--gold); }
+
+  .hero-title{
+    margin-top:2.25rem;
+    font-size: clamp(2.4rem, 9vw, 4rem);
+    font-style:italic;
+    font-weight:600;
+    opacity:0;
+    transform:translateY(14px);
+    transition: opacity .9s ease, transform .9s ease;
+  }
+  .hero-sub{
+    margin-top:.6rem;
+    color:var(--sage);
+    font-size:.95rem;
+    opacity:0;
+    transform:translateY(10px);
+    transition: opacity .9s ease .15s, transform .9s ease .15s;
+  }
+  .envelope-wrap.open ~ .hero-title,
+  .hero.opened .hero-title{ opacity:1; transform:none; }
+  .hero.opened .hero-sub{ opacity:1; transform:none; }
+  .hero.opened .envelope-block{ opacity:.35; transform: scale(.9); }
+  .envelope-block{ transition: opacity .8s ease, transform .8s ease; }
+
+  .scroll-cue{
+    position:absolute; bottom:1.75rem; left:50%; transform:translateX(-50%);
+    font-size:.65rem; letter-spacing:.25em; text-transform:uppercase; color:var(--sage);
+    opacity:0; transition:opacity .8s ease .6s;
+  }
+  .hero.opened .scroll-cue{ opacity:.7; }
+
+  /* ---------------- REVEAL ON SCROLL ---------------- */
+  .reveal{
+    opacity:0;
+    transform: translateY(28px);
+    transition: opacity .9s ease, transform .9s ease;
+  }
+  .reveal.in{ opacity:1; transform:none; }
+
+  /* ---------------- LETTER SECTION ---------------- */
+  .letter-card{
+    background: var(--paper);
+    color:#2a231a;
+    border-radius: 6px;
+    padding: clamp(2rem, 6vw, 4rem);
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.5);
+    position:relative;
+  }
+  .letter-card::before{
+    content:"";
+    position:absolute; left:0; top:2.4rem; bottom:2.4rem; width:3px;
+    background:var(--rose); opacity:.55;
+  }
+  .letter-body{
+    font-family:'Cormorant Garamond', serif;
+    font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+    line-height:1.7;
+    font-style:italic;
+    max-width:640px;
+  }
+  .letter-sign{
+    margin-top:2rem;
+    font-family:'Cormorant Garamond', serif;
+    font-size:1.6rem;
+    color:var(--rose);
+  }
+
+  /* ---------------- REASONS ---------------- */
+  .reasons-heading{
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    font-style:italic;
+  }
+  .reason-card{
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:1.5rem 1.4rem;
+    height:100%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    transition: border-color .35s ease, transform .35s ease;
+  }
+  .reason-card:hover{ border-color:var(--gold); transform:translateY(-4px); }
+  .reason-mark{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:1.9rem;
+    color:var(--gold);
+    display:block;
+    margin-bottom:.5rem;
+    line-height:1;
+  }
+  .reason-card p{ font-size:.92rem; color:var(--sage); margin:0; line-height:1.55; }
+
+  /* ---------------- SONG SECTION (signature-adjacent moment) ---------------- */
+  .song-section{
+    background: var(--ink-2);
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    padding: clamp(3.5rem,9vw,6rem) 1.25rem;
+  }
+  .record{
+    width: clamp(150px,32vw,210px);
+    height: clamp(150px,32vw,210px);
+    border-radius:50%;
+    background:
+      repeating-radial-gradient(circle at center, #14201b 0 2px, #1c2b25 3px 6px);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 20px 45px -15px rgba(0,0,0,.6);
+    animation: spin 9s linear infinite;
+    animation-play-state: paused;
+  }
+  .record.spinning{ animation-play-state: running; }
+  .record-label{
+    width:38%; height:38%; border-radius:50%;
+    background: var(--rose);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: inset 0 0 0 6px var(--ink-2);
+  }
+  .record-label::after{
+    content:""; width:8px; height:8px; border-radius:50%; background:var(--ink-2);
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .song-title{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size: clamp(1.7rem, 4.4vw, 2.4rem);
+  }
+  .song-caption{ color:var(--sage); font-size:.9rem; max-width:420px; }
+
+  .player{
+    background: var(--ink);
+    border:1px solid var(--line);
+    border-radius: 999px;
+    padding: .6rem .9rem;
+    display:flex;
+    align-items:center;
+    gap:.9rem;
+  }
+  .play-btn{
+    width:46px; height:46px; flex:0 0 auto;
+    border-radius:50%;
+    background:var(--gold);
+    border:none;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--ink);
+    font-size:1.1rem;
+    cursor:pointer;
+    transition: transform .2s ease;
+  }
+  .play-btn:hover{ transform:scale(1.06); }
+  .track-bar{
+    flex:1 1 auto;
+    height:4px;
+    background: var(--line);
+    border-radius:2px;
+    position:relative;
+    cursor:pointer;
+  }
+  .track-fill{
+    position:absolute; left:0; top:0; bottom:0;
+    width:0%;
+    background:var(--gold);
+    border-radius:2px;
+  }
+  .time{ font-size:.72rem; color:var(--sage); min-width:38px; text-align:center; }
+
+  .audio-note{
+    font-size:.75rem;
+    color:var(--sage);
+    opacity:.75;
+    margin-top:1rem;
+  }
+
+  .playlist{
+    list-style:none;
+    margin:0;
+    padding:0;
+    border-top:1px solid var(--line);
+  }
+  .playlist li{
+    display:flex;
+    align-items:center;
+    gap:.75rem;
+    padding:.7rem .25rem;
+    border-bottom:1px solid var(--line);
+    cursor:pointer;
+    transition: background .25s ease;
+  }
+  .playlist li:hover{ background: rgba(255,255,255,0.03); }
+  .playlist li .idx{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    color:var(--gold);
+    width:1.4rem;
+    flex:0 0 auto;
+    text-align:right;
+    font-size:.95rem;
+  }
+  .playlist li .track-name{
+    font-size:.92rem;
+    color:var(--paper);
+    flex:1 1 auto;
+  }
+  .playlist li.active .track-name{ color:var(--gold); }
+  .playlist li.active .idx{ color:var(--rose); }
+  .playlist li .now-icon{
+    font-size:.75rem;
+    color:var(--rose);
+    flex:0 0 auto;
+    width:1rem;
+  }
+
+  /* ---------------- FOOTER ---------------- */
+  footer{
+    text-align:center;
+    padding: 3rem 1.25rem 3.5rem;
+    color:var(--sage);
+    font-size:.8rem;
+  }
+  footer .heart{ color:var(--rose); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="hero">
+  <div class="envelope-block">
+    <div class="eyebrow">a little something for you</div>
+    <div class="envelope-wrap" id="envelope" role="button" aria-label="Open the envelope" tabindex="0">
+      <svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+        <!-- back of envelope -->
+        <rect x="10" y="10" width="280" height="180" rx="6" fill="#e9dfc6"/>
+        <!-- letter peeking out, sits above back, below flap -->
+        <g class="letter-peek">
+          <rect x="34" y="-20" width="232" height="150" rx="4" fill="#fffaf0" stroke="#d8cba3" stroke-width="1"/>
+          <line x1="56" y1="10" x2="244" y2="10" stroke="#c9a24b" stroke-width="2"/>
+          <line x1="56" y1="26" x2="220" y2="26" stroke="#d9d0b8" stroke-width="2"/>
+          <line x1="56" y1="40" x2="230" y2="40" stroke="#d9d0b8" stroke-width="2"/>
+        </g>
+        <!-- envelope body front pockets -->
+        <path d="M10 10 L150 120 L290 10 Z" fill="#e2d4ac"/>
+        <path d="M10 190 L110 95 L10 10 Z" fill="#dcccA0"/>
+        <path d="M290 190 L190 95 L290 10 Z" fill="#dcccA0"/>
+        <path d="M10 190 L150 110 L290 190 Z" fill="#e9dfc6"/>
+        <!-- flap, flips open -->
+        <path class="flap" d="M10 10 L150 120 L290 10 Z" fill="#f0e4c4" stroke="#c9a24b" stroke-width="1"/>
+        <!-- wax seal -->
+        <g class="seal">
+          <circle cx="150" cy="76" r="18" fill="#b5566a"/>
+          <text x="150" y="82" text-anchor="middle" font-family="Cormorant Garamond, serif" font-style="italic" font-size="18" fill="#f6f1e4">&amp;</text>
+        </g>
+      </svg>
+    </div>
+    <div class="hero-hint">tap the <span class="tap-word">envelope</span> to open it</div>
+  </div>
+
+  <h1 class="hero-title serif">for you, <span id="heroName">Priya</span></h1>
+  <p class="hero-sub">a page, a letter, a song &mdash; all for one person</p>
+  <div class="scroll-cue">scroll down ↓</div>
+</section>
+
+<!-- ================= LETTER ================= -->
+<section class="py-5 py-md-6" style="padding-top:5rem; padding-bottom:5rem;">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-9">
+        <div class="letter-card reveal">
+          <!-- EDIT ME: replace this paragraph with whatever you actually want to say -->
+          <p class="letter-body">
+            I made this because you deserve more than a text message. You make ordinary
+            days feel like they're worth remembering, and I don't say that nearly
+            enough out loud. So here it is in writing, on a page, just for you &mdash;
+            a small, stubborn reminder that you are loved, exactly as you are,
+            today and on every ordinary day after this one.
+          </p>
+          <div class="letter-sign">&mdash; yours, always</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REASONS ================= -->
+<section class="py-5" style="padding-top:2rem; padding-bottom:5rem;">
+  <div class="container">
+    <h2 class="reasons-heading serif reveal mb-4 mb-md-5">a few reasons, out of many</h2>
+    <div class="row g-3 g-md-4">
+      <!-- EDIT ME: swap these six for things true about her -->
+      <div class="col-6 col-md-4">
+        <div class="reason-card reveal">
+          <span class="reason-mark">i.</span>
+          <p>The way you laugh at your own jokes before you finish telling them.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="reason-card reveal">
+          <span class="reason-mark">ii.</span>
+          <p>How you remember small things I mention once, weeks later.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="reason-card reveal">
+          <span class="reason-mark">iii.</span>
+          <p>You make hard days feel manageable, just by being there.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="reason-card reveal">
+          <span class="reason-mark">iv.</span>
+          <p>Your beautiful eyes that I secretly love.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="reason-card reveal">
+          <span class="reason-mark">v.</span>
+          <p>The way you say my name when you're about to tell me something.</p>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="reason-card reveal">
+          <span class="reason-mark">vi.</span>
+          <p>Simply, that you chose to stay. Every single time.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SONG SECTION (playlist) ================= -->
+<section class="song-section">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-12 col-md-5 text-center">
+        <div class="record" id="record">
+          <div class="record-label"></div>
+        </div>
+      </div>
+      <div class="col-12 col-md-7">
+        <div class="reveal">
+          <div class="eyebrow" style="margin-bottom:.6rem;">a playlist, just for her</div>
+          <h2 class="song-title mb-1" id="nowPlayingTitle">Pick a song</h2>
+          <p class="song-caption mb-4" id="nowPlayingCaption">
+            Every one of these made me think of you.
+          </p>
+
+          <div class="player mb-3">
+            <button class="play-btn" id="prevBtn" aria-label="Previous song" style="background:transparent; color:var(--gold); box-shadow:inset 0 0 0 1px var(--line);">⏮</button>
+            <button class="play-btn" id="playBtn" aria-label="Play song">▶</button>
+            <button class="play-btn" id="nextBtn" aria-label="Next song" style="background:transparent; color:var(--gold); box-shadow:inset 0 0 0 1px var(--line);">⏭</button>
+            <div class="track-bar" id="trackBar">
+              <div class="track-fill" id="trackFill"></div>
+            </div>
+            <span class="time" id="timeLabel">0:00</span>
+          </div>
+
+          <ul class="playlist" id="playlist"></ul>
+
+          <!--
+            HOW TO ADD YOUR SONGS (do this before you send it to her):
+            1. Make an "assets" folder next to this index.html, if it isn't already there.
+            2. Drop your mp3 files into it — name them whatever you like.
+            3. Edit the PLAYLIST array near the bottom of this file (in the <script> tag):
+               each entry needs a title and the file path, e.g.
+               { title: "Our Song", file: "assets/our-song.mp3" }
+            4. Add, remove, or reorder entries freely — the player updates automatically.
+          -->
+          <audio id="audio" preload="none"></audio>
+          <p class="audio-note" id="audioNote">tap a track below to play it — add your mp3s to the <code>assets</code> folder first.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer>
+  made with a <span class="heart">♥</span> and a little bit of code
+</footer>
+
+<script>
+  // ---- envelope open interaction ----
+  const envelope = document.getElementById('envelope');
+  const hero = document.getElementById('hero');
+  function openEnvelope(){
+    envelope.classList.add('open');
+    hero.classList.add('opened');
+  }
+  envelope.addEventListener('click', openEnvelope);
+  envelope.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openEnvelope(); }
+  });
+
+  // ---- scroll reveal ----
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // ---- playlist ----
+  // EDIT ME: add, remove, or reorder tracks. "file" must point to an mp3
+  // inside the assets folder next to this HTML file.
+  const PLAYLIST = [
+    { title: "Our Song",        file: "assets/track-1.mp3" },
+    { title: "Special One for You", file: "assets/track-2.mp3" },
+    { title: "For The Slow Days",      file: "assets/track-3.mp3" }
+  ];
+
+  const audio = document.getElementById('audio');
+  const playBtn = document.getElementById('playBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const record = document.getElementById('record');
+  const trackBar = document.getElementById('trackBar');
+  const trackFill = document.getElementById('trackFill');
+  const timeLabel = document.getElementById('timeLabel');
+  const audioNote = document.getElementById('audioNote');
+  const playlistEl = document.getElementById('playlist');
+  const nowPlayingTitle = document.getElementById('nowPlayingTitle');
+  const nowPlayingCaption = document.getElementById('nowPlayingCaption');
+
+  let currentIndex = 0;
+
+  function renderPlaylist(){
+    playlistEl.innerHTML = '';
+    PLAYLIST.forEach((track, i) => {
+      const li = document.createElement('li');
+      li.className = i === currentIndex ? 'active' : '';
+      li.innerHTML = `
+        <span class="idx">${(i+1).toString().padStart(2,'0')}</span>
+        <span class="track-name">${track.title}</span>
+        <span class="now-icon">${i === currentIndex && !audio.paused ? '♪' : ''}</span>
+      `;
+      li.addEventListener('click', () => loadTrack(i, true));
+      playlistEl.appendChild(li);
+    });
+  }
+
+  function loadTrack(index, autoplay){
+    currentIndex = (index + PLAYLIST.length) % PLAYLIST.length;
+    const track = PLAYLIST[currentIndex];
+    audio.src = track.file;
+    nowPlayingTitle.textContent = track.title;
+    nowPlayingCaption.textContent = "Every one of these made me think of you.";
+    trackFill.style.width = '0%';
+    timeLabel.textContent = '0:00';
+    audioNote.textContent = `tap play, or add your mp3 as ${track.file}`;
+    renderPlaylist();
+    if(autoplay){
+      audio.play().catch(() => {
+        audioNote.textContent = `no file found yet — add ${track.file} to the assets folder.`;
+      });
+    }
+  }
+
+  function fmt(t){
+    if(!isFinite(t)) return '0:00';
+    const m = Math.floor(t/60);
+    const s = Math.floor(t%60).toString().padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  playBtn.addEventListener('click', () => {
+    if(!audio.src){ loadTrack(currentIndex, true); return; }
+    if(audio.paused){
+      audio.play().catch(() => {
+        audioNote.textContent = `no file found yet — add ${PLAYLIST[currentIndex].file} to the assets folder.`;
+      });
+    } else {
+      audio.pause();
+    }
+  });
+
+  prevBtn.addEventListener('click', () => loadTrack(currentIndex - 1, true));
+  nextBtn.addEventListener('click', () => loadTrack(currentIndex + 1, true));
+
+  audio.addEventListener('play', () => {
+    playBtn.textContent = '❚❚';
+    record.classList.add('spinning');
+    renderPlaylist();
+  });
+  audio.addEventListener('pause', () => {
+    playBtn.textContent = '▶';
+    record.classList.remove('spinning');
+    renderPlaylist();
+  });
+  audio.addEventListener('timeupdate', () => {
+    const pct = (audio.currentTime / (audio.duration || 1)) * 100;
+    trackFill.style.width = pct + '%';
+    timeLabel.textContent = fmt(audio.currentTime);
+  });
+  audio.addEventListener('ended', () => {
+    loadTrack(currentIndex + 1, true);
+  });
+
+  trackBar.addEventListener('click', (e) => {
+    const rect = trackBar.getBoundingClientRect();
+    const pct = (e.clientX - rect.left) / rect.width;
+    if(isFinite(audio.duration)){
+      audio.currentTime = pct * audio.duration;
+    }
+  });
+
+  // initialize list + first track title without autoplaying
+  loadTrack(0, false);
+
+</script>
+</body>
+</html>
